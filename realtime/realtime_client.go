@@ -37,16 +37,34 @@ type RealtimeClient struct {
 	logger         *log.Logger
 }
 
-// NewRealtimeClient creates a new RealtimeClient instance
+// NewRealtimeClient creates a new RealtimeClient connected to the hosted Supabase project identified by projectRef (*.supabase.co).
 func NewRealtimeClient(projectRef string, apiKey string) IRealtimeClient {
-	config := NewConfig()
-	config.URL = fmt.Sprintf(
-		"wss://%s.supabase.co/realtime/v1/websocket?apikey=%s&log_level=info&vsn=1.0.0",
-		projectRef,
-		apiKey,
-	)
-	config.APIKey = apiKey
+	base := fmt.Sprintf("https://%s.supabase.co", projectRef)
+	wsURL, err := BuildRealtimeWebSocketURL(base, apiKey)
+	if err != nil {
+		wsURL = fmt.Sprintf(
+			"wss://%s.supabase.co/realtime/v1/websocket?apikey=%s&log_level=info&vsn=1.0.0",
+			projectRef,
+			apiKey,
+		)
+	}
+	return newRealtimeClient(wsURL, apiKey)
+}
 
+// NewRealtimeClientFromSupabaseURL creates a client from a Supabase project URL (hosted or local).
+// Use the same value as SUPABASE_URL, for example http://127.0.0.1:54321 with supabase start, or https://<ref>.supabase.co.
+func NewRealtimeClientFromSupabaseURL(supabaseURL string, apiKey string) (IRealtimeClient, error) {
+	wsURL, err := BuildRealtimeWebSocketURL(supabaseURL, apiKey)
+	if err != nil {
+		return nil, err
+	}
+	return newRealtimeClient(wsURL, apiKey), nil
+}
+
+func newRealtimeClient(wsURL string, apiKey string) *RealtimeClient {
+	config := NewConfig()
+	config.URL = wsURL
+	config.APIKey = apiKey
 	return &RealtimeClient{
 		config:   config,
 		channels: make(map[string]*channel),
